@@ -1,0 +1,119 @@
+"""
+GraphQL contract for the learning MVP real-time whiteboard backend.
+"""
+
+scalar Time
+scalar JSON
+
+schema {
+  query: Query
+  mutation: Mutation
+  subscription: Subscription
+}
+
+type Query {
+  board(id: ID!): Board
+  boardElements(boardId: ID!): [WhiteboardElement!]!
+  boardEvents(boardId: ID!, afterRevision: Int): [WhiteboardEvent!]!
+}
+
+type Mutation {
+  createGuestSession(input: CreateGuestSessionInput!): ParticipantSession!
+  createBoard(input: CreateBoardInput!): Board!
+  upsertElement(input: UpsertElementInput!): WhiteboardElement!
+  deleteElement(input: DeleteElementInput!): DeleteElementResult!
+}
+
+type Subscription {
+  boardEventStream(boardId: ID!, sessionId: ID!): WhiteboardEvent!
+}
+
+type Board {
+  id: ID!
+  name: String!
+  createdAt: Time!
+  updatedAt: Time!
+  createdBySessionId: ID!
+}
+
+type ParticipantSession {
+  sessionId: ID!
+  displayName: String!
+  joinedAt: Time!
+  lastSeenAt: Time!
+  activeBoardId: ID
+}
+
+type WhiteboardElement {
+  id: ID!
+  boardId: ID!
+  type: ElementType!
+  payload: JSON!
+  createdBySessionId: ID!
+  updatedBySessionId: ID!
+  createdAt: Time!
+  updatedAt: Time!
+  deletedAt: Time
+}
+
+type WhiteboardEvent {
+  id: ID!
+  boardId: ID!
+  elementId: ID
+  eventType: EventType!
+  eventPayload: JSON!
+  originSessionId: ID!
+  serverTimestamp: Time!
+  revision: Int!
+}
+
+enum ElementType {
+  STROKE
+  SHAPE
+  TEXT
+}
+
+enum EventType {
+  CREATED
+  UPDATED
+  DELETED
+  CURSOR
+  TEXT_ADDED
+  CONFLICT_RESOLVED
+}
+
+input CreateGuestSessionInput {
+  displayName: String!
+}
+
+input CreateBoardInput {
+  sessionId: ID!
+  name: String!
+}
+
+input UpsertElementInput {
+  sessionId: ID!
+  boardId: ID!
+  elementId: ID
+  type: ElementType!
+  payload: JSON!
+  clientEventTime: Time
+}
+
+input DeleteElementInput {
+  sessionId: ID!
+  boardId: ID!
+  elementId: ID!
+}
+
+type DeleteElementResult {
+  success: Boolean!
+  deletedElementId: ID!
+}
+
+"""
+Contract behavior notes:
+1) Guest sessions are required for all mutating operations.
+2) Conflicts are resolved server-side using LWW by serverTimestamp.
+3) Subscription delivers ordered events by board revision.
+"""
